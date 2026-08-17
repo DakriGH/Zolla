@@ -68,18 +68,27 @@ scarpate.
 ### La libreria delle forme è il punto di variazione
 
 Sven le sue 256 forme le ha **modellate in Blender** (poche a mano, le altre generate per
-rotazione e specchio): è per questo che il suo terreno è morbido e insieme leggibile — quelle
-superfici le ha disegnate una persona.
+rotazione e specchio). Qui gli asset non ci sono, quindi `src/vista/parti.js` le genera — e ne
+offre **due stili**, che si cambiano dal pannello senza rigenerare il mondo:
 
-Qui gli asset non ci sono, quindi `src/vista/parti.js` le genera col **marching cubes classico**,
-vertice a metà dello spigolo. Non è una scorciatoia qualsiasi: le superfici piane restano piane e
-costano due triangoli invece di trenta, le pareti verticali restano verticali, i gradini vengono
-smussati a 45°, e soprattutto **la tenuta è garantita per costruzione**, perché i vertici stanno
-sugli spigoli condivisi fra celle vicine.
+**«A strati» (predefinito).** Ogni angolo pieno porta il suo **ottante** di materia, un cubetto di
+mezza cella, e si disegnano solo le facce che confinano col vuoto. Le facce sul bordo della cella
+non si disegnano mai: quel confine non è vuoto, è la continuazione dello stesso blocco nella cella
+accanto — un blocco intero è fatto di otto ottanti che vivono in otto celle diverse.
 
-Quello che non dà è il blocco isolato a forma di cubo smussato: col marching cubes viene un
-ottaedro appuntito. Quando servirà meglio si cambia **solo quel file**: il mesher chiede
-`parte(ref)` e non sa da dove esca.
+Ne esce esattamente il terreno di Sven: se sotto è pieno e sopra è vuoto, i quattro ottanti bassi
+confinano col vuoto solo verso l'alto e disegnano **un piano orizzontale**. Il piano resta un
+piano, le pareti restano verticali, un blocco isolato è un cubo. Si sa dove si mette un blocco e
+cosa si ottiene — che è la cosa che rende un terreno *costruibile*. Lo diceva Sven stesso: ogni
+voxel ha una superficie piatta dal punto di vista di chi sta sul pianeta.
+
+**«Smussate».** Marching cubes classico, vertice a metà dello spigolo. Morbido e organico, ma
+taglia **ogni** dislivello a 45°: spariscono i piani su cui appoggiare qualcosa e il pianeta
+diventa una collina continua su cui si scivola. Costa un quarto dei triangoli (107 mila contro
+427 mila) e resta come confronto, perché il paragone si fa guardando.
+
+Era la prima versione, ed era la scelta sbagliata: la morbidezza sembrava il punto, e invece il
+punto era la **prevedibilità**.
 
 ## 3. Com'è fatto dentro
 
@@ -136,15 +145,26 @@ delle forme confrontava la normale col centro di massa degli angoli pieni, e su 
 come due angoli in diagonale dava un verdetto senza senso — il centro di massa cadeva nel vuoto
 fra i due. Il riferimento giusto è il gradiente del campo trilineare, che è locale.
 
-## 6. Il difetto dichiarato: gli otto buchi
+## 6. Gli otto buchi, e come sono spariti
 
-Agli spigoli del cubo si incontrano **tre** facce invece di quattro. Lì la cella di mesh non è un
-cubo ma un prisma a base triangolare, e la libreria delle forme — che parla solo di otto angoli —
-non ha niente da metterci. Restano **otto buchi grandi come una cella**, uno per spigolo.
+Agli spigoli del cubo si incontrano **tre** facce invece di quattro: lì la cella di mesh non è un
+cubo ma un prisma a base triangolare. Con le forme **smussate** la libreria — che parla solo di
+otto angoli — non ha niente da metterci, e restano otto buchi grandi come una cella, uno per
+spigolo.
 
-Non è nascosto sotto un lago: `test/mondo.test.mjs` li conta e verifica che siano esattamente
-otto e che stiano tutti sugli spigoli, così se un giorno diventano nove ci si accorge subito.
-Chiuderli vuol dire una seconda libreria di forme per il prisma, ed è lavoro della prossima tappa.
+Con le forme **a strati non ci sono più**, e non per un rattoppo: gli ottanti disegnano le facce
+di ogni angolo pieno una per una, quindi il caso degenere non ha niente di speciale da gestire.
+Misurato da `test/mondo.test.mjs`, che conta gli spigoli appartenenti a un solo triangolo: zero.
+
+Il controllo resta lì com'è, con la soglia a otto, perché serve ad accorgersi subito se un domani
+ne ricompare uno.
+
+**Una cosa che ho provato e tolto:** unire i quattro quadretti complanari di un piano in uno solo.
+Fa risparmiare il 10% dei triangoli (427 mila → 385 mila) e **rompe la regola del combaciare in 24
+casi su 1440**, perché unendo spariscono i vertici a metà bordo e la loro presenza finisce per
+dipendere da angoli sulla faccia opposta. Non apre buchi, ma lascia giunzioni a T: crepe da un
+pixel e normali che non si raccordano. Un decimo dei triangoli non vale un invariante — quando
+servirà, l'unione va fatta nel mesher fra celle, con un greedy meshing che le sa gestire.
 
 ## 7. Prossime tappe
 

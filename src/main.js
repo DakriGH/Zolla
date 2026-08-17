@@ -16,6 +16,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Corpo } from './mondo/corpo.js';
 import { B, NOMI, COLORI } from './mondo/blocchi.js';
 import { meshChunk, meshTutto } from './vista/mesher.js';
+import { impostaStile, stileAttivo, STILI } from './vista/parti.js';
 import { meshAcqua } from './vista/acqua.js';
 import { materialeTerreno, materialeAcqua, passataContorno, cielo, SOLE } from './vista/materiali.js';
 
@@ -258,6 +259,38 @@ function rigenera() {
   el('nota').textContent = TAGLIE[el('taglia').value].nota;
 }
 
+/** Cambiare stile delle forme rifà solo le mesh: il mondo non si tocca. */
+function rifaiTutteLeMesh() {
+  const t0 = performance.now();
+  for (const g of mesh.values()) g.dispose();
+  mesh.clear();
+  gruppo.clear();
+  const geos = meshTutto(corpo);
+  for (const [id, geo] of geos) {
+    mesh.set(id, geo);
+    const m = new THREE.Mesh(geo, matTerreno);
+    m.userData.id = id;
+    gruppo.add(m);
+  }
+  ultimoTempoMesh = performance.now() - t0;
+  aggiornaStat(undefined, geos.triangoli);
+}
+
+function riempiStili() {
+  const sel = el('stile');
+  for (const [k, etichetta] of Object.entries(STILI)) {
+    const o = document.createElement('option');
+    o.value = k;
+    o.textContent = etichetta;
+    sel.appendChild(o);
+  }
+  sel.value = stileAttivo();
+  sel.addEventListener('change', () => {
+    impostaStile(sel.value);
+    rifaiTutteLeMesh();
+  });
+}
+
 el('rigenera').addEventListener('click', rigenera);
 el('taglia').addEventListener('change', rigenera);
 el('dado').addEventListener('click', () => {
@@ -328,6 +361,7 @@ function disegna() {
 // --------------------------------------------------------------------- via
 
 riempiMateriali();
+riempiStili();
 ridimensiona();
 rigenera();
 disegna();

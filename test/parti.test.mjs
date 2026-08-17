@@ -7,57 +7,51 @@
 // pianeta si vede da dentro — e questo è successo davvero, la prima volta.
 
 import { gruppo, ok, uguale, fine } from './aiuto.mjs';
-import { parte, tutte, statistiche, ANGOLI, SPIGOLI } from '../src/vista/parti.js';
+import { parte, tutte, statistiche, impostaStile, STILI, ANGOLI, SPIGOLI } from '../src/vista/parti.js';
 
-gruppo('la libreria delle 256 forme');
+// Tutti i controlli girano su ENTRAMBI gli stili: la libreria è il punto in cui
+// il progetto cambierà ancora, e un controllo che vale solo per la forma di
+// oggi non serve a niente domani.
+for (const nome of Object.keys(STILI)) {
+  impostaStile(nome);
+  gruppo(`forme «${nome}»`);
 
-const s = statistiche();
-uguale(s.forme + s.vuote, 256, 'tutte le 256 configurazioni hanno una voce');
-uguale(s.vuote, 2, 'le sole configurazioni senza triangoli sono «tutto pieno» e «tutto vuoto»');
-ok(!parte(0) && !parte(255), 'la cella tutta vuota e quella tutta piena non producono niente');
+  const s = statistiche();
+  uguale(s.forme + s.vuote, 256, 'tutte le 256 configurazioni hanno una voce');
+  uguale(s.vuote, 2, 'le sole configurazioni senza triangoli sono «tutto pieno» e «tutto vuoto»');
+  ok(!parte(0) && !parte(255), 'la cella tutta vuota e quella tutta piena non producono niente');
 
-// ---------------------------------------------------------- l'orientamento
-//
-// Il riferimento è il campo trilineare che vale 1 negli angoli pieni e 0 in
-// quelli vuoti: il suo gradiente punta verso la materia, quindi la normale di
-// ogni triangolo — che guarda il vuoto — deve opporglisi.
-//
-// Serve un riferimento indipendente e locale come questo. La prima versione di
-// questo controllo confrontava la normale con il centro di massa degli angoli
-// pieni, e su configurazioni come due angoli in diagonale dava un verdetto
-// senza senso: il centro di massa cadeva nel vuoto fra i due.
-function campo(ref, x, y, z) {
-  let v = 0;
-  for (let c = 0; c < 8; c++) {
-    if (!((ref >> c) & 1)) continue;
-    const A = ANGOLI[c];
-    v += (A[0] ? x : 1 - x) * (A[1] ? y : 1 - y) * (A[2] ? z : 1 - z);
+  // ---------------------------------------------------------- l'orientamento
+  //
+  // Il riferimento dev'essere LOCALE AL TRIANGOLO: ogni vertice sa da quale
+  // angolo pieno viene il suo colore, e la normale deve puntare lontano dal
+  // baricentro di quegli angoli.
+  //
+  // Il riferimento locale è tutto il punto. La prima versione di questo
+  // controllo usava il centro di massa di TUTTI gli angoli pieni della cella, e
+  // su configurazioni come due angoli in diagonale dava un verdetto senza
+  // senso, perché quel centro cadeva nel vuoto fra i due. La seconda usava il
+  // gradiente del campo trilineare: giusto per le forme smussate, che stanno
+  // sugli spigoli, ma non per gli ottanti, le cui facce stanno sui piani di
+  // mezzo dove quel gradiente non dice più da che parte è la materia.
+  let storte = 0, triangoli = 0;
+  for (let ref = 1; ref < 255; ref++) {
+    const p = parte(ref);
+    if (!p) continue;
+    for (let t = 0; t < p.indici.length; t += 3) {
+      triangoli++;
+      const idx = [p.indici[t], p.indici[t + 1], p.indici[t + 2]];
+      const g = idx.map((i) => [p.pos[i * 3], p.pos[i * 3 + 1], p.pos[i * 3 + 2]]);
+      const u = [0, 1, 2].map((a) => g[1][a] - g[0][a]);
+      const v = [0, 1, 2].map((a) => g[2][a] - g[0][a]);
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const centro = [0, 1, 2].map((a) => (g[0][a] + g[1][a] + g[2][a]) / 3);
+      const materia = [0, 1, 2].map((a) => idx.reduce((s2, i) => s2 + ANGOLI[p.angolo[i]][a], 0) / 3);
+      const d = [0, 1, 2].reduce((s2, a) => s2 + n[a] * (centro[a] - materia[a]), 0);
+      if (d <= 1e-9) storte++;
+    }
   }
-  return v;
-}
-
-let storte = 0;
-for (let ref = 1; ref < 255; ref++) {
-  const p = parte(ref);
-  for (let t = 0; t < p.indici.length; t += 3) {
-    const g = [0, 1, 2].map((q) => {
-      const i = p.indici[t + q] * 3;
-      return [p.pos[i], p.pos[i + 1], p.pos[i + 2]];
-    });
-    const u = [g[1][0] - g[0][0], g[1][1] - g[0][1], g[1][2] - g[0][2]];
-    const v = [g[2][0] - g[0][0], g[2][1] - g[0][1], g[2][2] - g[0][2]];
-    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const m = [0, 1, 2].map((a) => (g[0][a] + g[1][a] + g[2][a]) / 3);
-    const h = 1e-4;
-    const gr = [0, 1, 2].map((a) => {
-      const p1 = [...m], p2 = [...m];
-      p1[a] += h; p2[a] -= h;
-      return (campo(ref, ...p1) - campo(ref, ...p2)) / (2 * h);
-    });
-    if (n[0] * gr[0] + n[1] * gr[1] + n[2] * gr[2] > -1e-9) storte++;
-  }
-}
-uguale(storte, 0, 'ogni triangolo di ogni forma volta le spalle alla materia');
+  uguale(storte, 0, `ogni triangolo volta le spalle alla materia (${triangoli} triangoli)`);
 
 // -------------------------------------------------- il combaciare sui bordi
 //
@@ -78,13 +72,13 @@ const FACCE_CUBO = [
 function impronta(ref, f) {
   const p = parte(ref);
   if (!p) return '';
-  const punti = [];
+  const punti = new Set();
   for (let n = 0; n < p.nVertici; n++) {
     const v = [p.pos[n * 3], p.pos[n * 3 + 1], p.pos[n * 3 + 2]];
     if (Math.abs(v[f.asse] - f.val) > 1e-9) continue;
-    punti.push(v.map((x) => x.toFixed(4)).join(','));
+    punti.add(v.map((x) => x.toFixed(4)).join(','));
   }
-  return punti.sort().join(' | ');
+  return [...punti].sort().join(' | ');
 }
 
 /** Gli angoli che stanno sulla faccia `f`, come maschera. */
@@ -121,5 +115,7 @@ for (const p of tutte()) {
 }
 uguale(fuoriPosto, 0, 'i vertici stanno dentro il cubo unitario e prendono il colore da un angolo pieno');
 uguale(SPIGOLI.length, 12, 'gli spigoli sono dodici');
+}
 
+impostaStile('strati');
 fine();

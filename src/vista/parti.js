@@ -6,29 +6,27 @@
 // casi. Il mesher non calcola niente — cerca la forma corrispondente qui
 // dentro e la deforma dentro gli otto vertici veri della cella sulla sfera.
 //
-// LA LIBRERIA È IL PUNTO DI VARIAZIONE, ed è per questo che è un file suo.
-// Sven Frankson le sue forme le ha MODELLATE in Blender, poche a mano e le
-// 256 riempite per rotazione e specchio: è il motivo per cui il suo terreno è
-// morbido e insieme leggibile, perché quelle superfici sono disegnate da una
-// persona. Noi asset non ne abbiamo, quindi le generiamo.
+// CI SONO DUE STILI, e la differenza fra i due è la differenza fra un terreno
+// su cui si costruisce e uno su cui si scivola:
 //
-// La versione di oggi le genera col marching cubes classico: vertice a metà
-// dello spigolo fra un angolo pieno e uno vuoto. Non è una scorciatoia
-// qualsiasi, è la scelta con il miglior rapporto fra risultato e rischio:
-//   • le superfici piane restano piane e costano DUE triangoli, non trenta —
-//     un campo di densità campionato finemente le avrebbe frammentate;
-//   • le pareti verticali restano verticali;
-//   • i gradini vengono smussati a 45°, che è già l'aspetto giusto;
-//   • la tenuta è garantita per costruzione: i vertici stanno sugli spigoli
-//     CONDIVISI fra celle vicine, quindi due celle adiacenti li mettono
-//     esattamente negli stessi punti e fra le due mesh non può aprirsi una
-//     fessura. È la proprietà che il test verifica.
+//   «a strati» (predefinito) — ogni angolo pieno porta il suo OTTANTE di
+//     materia, e si disegnano solo le facce che confinano col vuoto. Le
+//     superfici orizzontali restano orizzontali, quelle verticali verticali,
+//     e un blocco isolato è un cubo. Il mondo torna prevedibile: si sa dove
+//     si mette un blocco e cosa si ottiene. È quello che rende leggibile la
+//     demo di Sven Frankson, dove ogni voxel «ha una superficie piatta dal
+//     punto di vista di chi sta sul pianeta».
 //
-// Quello che questa versione NON dà è il blocco isolato a forma di cubo
-// smussato: col marching cubes viene un ottaedro appuntito. In un terreno
-// vero i blocchi isolati sono rari, quindi si comincia da qui e si guarda.
-// Se servirà meglio, si cambia SOLO questo file: il mesher chiede `parte(ref)`
-// e non sa né vuole sapere da dove esca.
+//   «smussate» — marching cubes classico, vertice a metà dello spigolo.
+//     Morbido e organico, ma taglia OGNI dislivello a 45°: spariscono i piani
+//     su cui appoggiare qualcosa e il terreno diventa una collina continua.
+//     Resta come confronto, perché il paragone si fa guardando, non a parole.
+//
+// Le due proprietà che valgono per entrambi, e che i test verificano:
+//   • ogni forma volta le spalle alla materia;
+//   • il taglio su una faccia della cella dipende SOLO dai quattro angoli
+//     appoggiati su quella faccia — che è ciò che impedisce alle celle vicine
+//     di lasciare fessure fra loro.
 //
 // CONVENZIONE DEI BIT, la stessa di PlanetBuilder2022 — cambiarla senza
 // cambiare la tabella dei triangoli produce un mondo rovesciato:
@@ -45,7 +43,7 @@ export const ANGOLI = [
 ];
 
 /**
- * I dodici spigoli, come coppie di angoli.
+ * I dodici spigoli, come coppie di angoli. Serve solo allo stile smussato.
  *
  * L'ordine è quello che la tabella dei triangoli si aspetta (Bourke): i primi
  * quattro girano sullo strato basso, i secondi quattro sullo strato alto, gli
@@ -57,91 +55,171 @@ export const SPIGOLI = [
   [0, 4], [1, 5], [2, 6], [3, 7],
 ];
 
-/**
- * Dove cade il vertice sullo spigolo, misurato dall'angolo PIENO.
- *
- * 0.5 è il marching cubes canonico. Alzarlo gonfia il solido verso il vuoto e
- * rende il mondo più cubico, abbassarlo lo assottiglia. Resta un parametro
- * unico e globale perché è questo che tiene la tenuta: due celle vicine devono
- * mettere il vertice nello stesso punto dello spigolo condiviso, e l'unico
- * modo sicuro è che non dipenda dalla cella.
- */
-export let PIENEZZA = 0.5;
+/** Per ogni angolo, l'angolo vicino lungo ciascun asse (x, y, z). */
+const VICINO = ANGOLI.map((A) => [0, 1, 2].map((a) => {
+  const B = [...A];
+  B[a] = 1 - B[a];
+  return ANGOLI.findIndex((X) => X[0] === B[0] && X[1] === B[1] && X[2] === B[2]);
+}));
 
+export const STILI = {
+  strati: 'A strati — superfici piatte, si costruisce',
+  smussate: 'Smussate — morbide, ma senza piani',
+};
+
+let stile = 'strati';
 let cache = null;
 
-export function impostaPienezza(v) {
-  const n = Math.max(0.2, Math.min(0.8, v));
-  if (n === PIENEZZA) return;
-  PIENEZZA = n;
+export function impostaStile(nome) {
+  if (!STILI[nome] || nome === stile) return;
+  stile = nome;
   cache = null;
 }
+export function stileAttivo() { return stile; }
 
-/** Posizione del vertice sullo spigolo `e`, dati gli angoli pieni. */
+// ------------------------------------------------------------- a strati
+//
+// Ogni angolo pieno occupa l'ottante di cella che gli sta attorno: un cubetto
+// di mezza cella di lato. Della sua superficie si disegna solo quello che
+// confina col vuoto, e questo è tutto l'algoritmo.
+//
+// Le facce che stanno sul BORDO della cella non si disegnano MAI, e non è una
+// dimenticanza: quel confine non è vuoto, è la continuazione dello stesso
+// blocco dentro la cella accanto. Un blocco intero è fatto di otto ottanti
+// che vivono in otto celle diverse, e disegnare quei confini vorrebbe dire
+// riempire il mondo di pareti interne invisibili.
+//
+// Perché ne esce un terreno «a strati»: se sotto è pieno e sopra è vuoto, i
+// quattro ottanti bassi confinano col vuoto solo verso l'alto e disegnano un
+// piano orizzontale a mezza altezza. Nient'altro. Il piano resta un piano.
+
+function costruisciStrati(ref) {
+  const pos = [], angolo = [], indici = [];
+  const chiavi = new Map();
+
+  const aggiungi = (p, c) => {
+    const k = `${p[0]},${p[1]},${p[2]},${c}`;
+    let i = chiavi.get(k);
+    if (i === undefined) {
+      i = pos.length / 3;
+      pos.push(p[0], p[1], p[2]);
+      angolo.push(c);
+      chiavi.set(k, i);
+    }
+    return i;
+  };
+
+  // NIENTE UNIONE DEI QUADRETTI COMPLANARI, ed è una rinuncia consapevole.
+  // Quando i quattro quadretti di un piano guardano tutti il vuoto — una
+  // superficie piatta, cioè il caso più frequente — verrebbe voglia di
+  // disegnarne uno solo: provato, e si passa da 427 mila triangoli a 385 mila.
+  // Ma unendo spariscono i vertici a metà del bordo della cella, e la loro
+  // presenza finisce per dipendere da angoli che stanno sulla faccia OPPOSTA:
+  // la regola del combaciare salta in 24 casi su 1440, e il test lo prende.
+  // Non si aprono buchi, ma restano giunzioni a T — crepe da un pixel e
+  // normali che non si raccordano. Il dieci per cento di triangoli non vale un
+  // invariante: quando servirà, l'unione va fatta nel mesher, fra celle, con un
+  // greedy meshing che le giunzioni a T le sa gestire.
+  for (let c = 0; c < 8; c++) {
+    if (!((ref >> c) & 1)) continue;
+    const A = ANGOLI[c];
+
+    for (let a = 0; a < 3; a++) {
+      if ((ref >> VICINO[c][a]) & 1) continue;   // di là c'è materia: niente faccia
+
+      const b1 = (a + 1) % 3, b2 = (a + 2) % 3;
+      // Il quad sta sul piano di mezzo dell'asse `a` e copre l'ottante negli
+      // altri due: dal bordo della cella fino al centro.
+      const q = [[A[b1], A[b2]], [0.5, A[b2]], [0.5, 0.5], [A[b1], 0.5]].map(([u, v]) => {
+        const p = [0, 0, 0];
+        p[a] = 0.5; p[b1] = u; p[b2] = v;
+        return p;
+      });
+
+      // Il verso: la normale deve andare da qui verso il vuoto, cioè
+      // dall'angolo verso il centro lungo l'asse `a`.
+      const n = [0, 0, 0];
+      n[a] = A[a] === 0 ? 1 : -1;
+      const u1 = [0, 1, 2].map((t) => q[1][t] - q[0][t]);
+      const u2 = [0, 1, 2].map((t) => q[2][t] - q[0][t]);
+      const cr = [
+        u1[1] * u2[2] - u1[2] * u2[1],
+        u1[2] * u2[0] - u1[0] * u2[2],
+        u1[0] * u2[1] - u1[1] * u2[0],
+      ];
+      if (cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] < 0) q.reverse();
+
+      const v = q.map((p) => aggiungi(p, c));
+      indici.push(v[0], v[1], v[2], v[0], v[2], v[3]);
+    }
+  }
+
+  if (!indici.length) return null;
+  return {
+    ref,
+    pos: Float32Array.from(pos),
+    angolo: Uint8Array.from(angolo),
+    indici: Uint16Array.from(indici),
+    nVertici: pos.length / 3,
+  };
+}
+
+// ------------------------------------------------------------- smussate
+
+/** Posizione del vertice sullo spigolo `e`, misurata dall'angolo pieno. */
 function puntoSpigolo(e, ref) {
   const [a, b] = SPIGOLI[e];
   const aPieno = (ref >> a) & 1;
-  // t si misura sempre dall'angolo pieno verso il vuoto: così la forma non
-  // dipende da quale dei due capi è pieno, e resta simmetrica.
-  const t = PIENEZZA;
-  const A = ANGOLI[aPieno ? a : b], Bp = ANGOLI[aPieno ? b : a];
-  return [A[0] + (Bp[0] - A[0]) * t, A[1] + (Bp[1] - A[1]) * t, A[2] + (Bp[2] - A[2]) * t];
+  const t = 0.5;
+  const A = ANGOLI[aPieno ? a : b], B = ANGOLI[aPieno ? b : a];
+  return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t];
 }
 
-/**
- * Costruisce tutte e 256 le parti.
- *
- * Ogni parte porta con sé, per ogni vertice, l'angolo PIENO da cui viene: è
- * quello che dà il colore. Prendere il materiale dall'angolo pieno e non da
- * una media dei due è ciò che fa apparire le zolle come strati distinti che
- * sfumano ai bordi, invece che come una poltiglia di colori medi.
- */
-function costruisci() {
-  const parti = new Array(256);
-  for (let ref = 0; ref < 256; ref++) {
-    const tri = TRI[ref];
-    if (!tri || tri.length === 0) { parti[ref] = null; continue; }
+function costruisciSmussata(ref) {
+  const tri = TRI[ref];
+  if (!tri || tri.length === 0) return null;
 
-    // Un vertice per spigolo attraversato, condiviso fra i triangoli della
-    // parte: meno vertici da deformare nel ciclo caldo del mesher.
-    const usato = new Map();
-    const pos = [];
-    const angolo = [];
-    const indici = [];
+  const usato = new Map();
+  const pos = [], angolo = [], indici = [];
 
-    for (const e of tri) {
-      let idx = usato.get(e);
-      if (idx === undefined) {
-        idx = pos.length / 3;
-        const p = puntoSpigolo(e, ref);
-        pos.push(p[0], p[1], p[2]);
-        const [a, b] = SPIGOLI[e];
-        angolo.push(((ref >> a) & 1) ? a : b);
-        usato.set(e, idx);
-      }
-      indici.push(idx);
+  for (const e of tri) {
+    let idx = usato.get(e);
+    if (idx === undefined) {
+      idx = pos.length / 3;
+      const p = puntoSpigolo(e, ref);
+      pos.push(p[0], p[1], p[2]);
+      const [a, b] = SPIGOLI[e];
+      angolo.push(((ref >> a) & 1) ? a : b);
+      usato.set(e, idx);
     }
-
-    // Nessuno scambio di indici, e non è una dimenticanza: le inversioni sono
-    // DUE e si annullano. La tabella di Bourke gira i triangoli assumendo
-    // «dentro = sotto la soglia», mentre qui dentro è il pieno (una); e la
-    // numerazione degli angoli usata qui scambia y con z rispetto alla sua,
-    // che è una riflessione (due). Verificato caso per caso in parti.test.mjs
-    // confrontando ogni normale con la direzione della materia: se un giorno
-    // il pianeta si vedrà solo da dentro, è di qui che si comincia.
-
-    parti[ref] = {
-      ref,
-      pos: Float32Array.from(pos),
-      angolo: Uint8Array.from(angolo),
-      indici: Uint16Array.from(indici),
-      nVertici: pos.length / 3,
-    };
+    indici.push(idx);
   }
+
+  // Nessuno scambio di indici, e non è una dimenticanza: le inversioni sono
+  // DUE e si annullano. La tabella di Bourke gira i triangoli assumendo
+  // «dentro = sotto la soglia», mentre qui dentro è il pieno (una); e la
+  // numerazione degli angoli usata qui scambia y con z rispetto alla sua, che
+  // è una riflessione (due). La terza inversione — quella della terna della
+  // faccia — la fa il mesher, dove avviene il cambio di spazio.
+  return {
+    ref,
+    pos: Float32Array.from(pos),
+    angolo: Uint8Array.from(angolo),
+    indici: Uint16Array.from(indici),
+    nVertici: pos.length / 3,
+  };
+}
+
+// ---------------------------------------------------------------- libreria
+
+function costruisci() {
+  const f = stile === 'strati' ? costruisciStrati : costruisciSmussata;
+  const parti = new Array(256);
+  for (let ref = 0; ref < 256; ref++) parti[ref] = f(ref);
   return parti;
 }
 
-/** La parte per una configurazione di angoli, o null se la cella è tutta piena o tutta vuota. */
+/** La forma per una configurazione di angoli, o null se la cella non produce niente. */
 export function parte(ref) {
   if (!cache) cache = costruisci();
   return cache[ref];
@@ -152,7 +230,6 @@ export function tutte() {
   return cache;
 }
 
-/** Statistiche della libreria: quante forme, quanti triangoli in tutto. */
 export function statistiche() {
   const p = tutte();
   let vuote = 0, tri = 0, vert = 0;
@@ -161,5 +238,5 @@ export function statistiche() {
     tri += x.indici.length / 3;
     vert += x.nVertici;
   }
-  return { forme: 256 - vuote, vuote, triangoli: tri, vertici: vert, pienezza: PIENEZZA };
+  return { stile, forme: 256 - vuote, vuote, triangoli: tri, vertici: vert };
 }

@@ -114,6 +114,12 @@ function spigoli(geometrie) {
 
 // ------------------------------------------------- le normali guardano fuori
 {
+  // Qualche normale che guarda in giù è legittima: sono i soffitti delle
+  // grotte e il rovescio delle sporgenze. Quello che non deve succedere è che
+  // guardino in giù TUTTE — il pianeta costruito al rovescio, che è successo
+  // davvero e sembrava quasi credibile finché scavando non si è visto che si
+  // toglieva il vuoto. La soglia distingue le due cose senza ambiguità: un
+  // pianeta rovesciato sta al 100%, uno giusto sotto l'uno.
   let dentro = 0, totale = 0;
   for (const geo of meshTutto(c).values()) {
     const P = geo.attributes.position.array, N = geo.attributes.normal.array;
@@ -123,7 +129,8 @@ function spigoli(geometrie) {
       if ((P[t] * N[t] + P[t + 1] * N[t + 1] + P[t + 2] * N[t + 2]) / l < -0.2) dentro++;
     }
   }
-  uguale(dentro, 0, `nessuna normale guarda verso il centro del pianeta (${totale} vertici)`);
+  ok(dentro < totale * 0.01, `il pianeta non è al rovescio (${totale} vertici)`,
+    `${dentro} normali verso il centro, ${(dentro * 100 / totale).toFixed(2)}%`);
 }
 
 // ---------------------------------------------------- il verso dei triangoli
