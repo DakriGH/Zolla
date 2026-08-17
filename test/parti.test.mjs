@@ -12,7 +12,9 @@ import { parte, tutte, statistiche, impostaStile, STILI, ANGOLI, SPIGOLI } from 
 // Tutti i controlli girano su ENTRAMBI gli stili: la libreria è il punto in cui
 // il progetto cambierà ancora, e un controllo che vale solo per la forma di
 // oggi non serve a niente domani.
-for (const nome of Object.keys(STILI)) {
+// Le metaball restano fuori: non usano questa libreria, il loro campo si
+// campiona sul pianeta e i suoi controlli stanno in mondo.test.mjs.
+for (const nome of ['strati', 'smussate']) {
   impostaStile(nome);
   gruppo(`forme «${nome}»`);
 

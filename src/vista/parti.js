@@ -63,11 +63,16 @@ const VICINO = ANGOLI.map((A) => [0, 1, 2].map((a) => {
 }));
 
 export const STILI = {
-  strati: 'A strati — superfici piatte, si costruisce',
-  smussate: 'Smussate — morbide, ma senza piani',
+  metaball: 'Metaball — sfere che si fondono',
+  strati: 'A strati — superfici piatte, spigoli vivi',
+  smussate: 'Smussate — marching cubes, senza piani',
 };
 
-let stile = 'strati';
+// Le metaball non usano questa libreria: il loro campo dipende da un intorno
+// più largo degli otto angoli di una cella, quindi non è precalcolabile e vive
+// in metaball.js. Lo stile sta qui lo stesso perché è qui che si sceglie di
+// cosa è fatto il mondo.
+let stile = 'metaball';
 let cache = null;
 
 export function impostaStile(nome) {

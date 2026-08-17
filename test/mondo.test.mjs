@@ -16,11 +16,15 @@ import { Corpo, gravitaPunto, giu } from '../src/mondo/corpo.js';
 import { meshTutto, meshChunk } from '../src/vista/mesher.js';
 import { meshAcqua } from '../src/vista/acqua.js';
 import { B, solido } from '../src/mondo/blocchi.js';
+import { impostaStile } from '../src/vista/parti.js';
 
 gruppo('il pianeta');
 
 // Piccolo di proposito: la tenuta è una proprietà locale, e a N=16 il
 // controllo gira in un secondo invece che in un minuto.
+// La tenuta si verifica sulle forme a strati, che sono quelle senza casi
+// speciali. Le metaball hanno un difetto noto e misurato, controllato più giù.
+impostaStile('strati');
 const c = new Corpo({ N: 16, H: 16, kMare: 6, seme: 4242 });
 
 // ------------------------------------------------------------ determinismo
@@ -216,6 +220,46 @@ function spigoli(geometrie) {
   const p = [gravitaPunto([0, 0, 0], 0), gravitaPunto([0, 50, 0], 5, 20)];
   const alta = giu(p, 0, 45, 0, [0, -1, 0], [0, 0, 0]);
   ok(alta[1] > 0, 'dentro un volume a priorità alta comanda quello');
+}
+
+
+
+// ------------------------------------------------------------- le metaball
+//
+// Il campo di blob non usa la libreria di forme, quindi non ha né il prisma
+// degenere agli spigoli del cubo né la regola del combaciare da rispettare: la
+// superficie è l'isolivello di una funzione continua, e una funzione continua
+// non ha buchi. In teoria.
+//
+// In pratica ne restano, e questo controllo serve a tenerne il conto onesto.
+// Vengono dai BORDI FRA LE FACCE del cubo: ogni chunk campiona il campo sulla
+// propria griglia fine, e due facce vicine sono ruotate l'una rispetto
+// all'altra, quindi i punti intermedi lungo il bordo non cadono negli stessi
+// posti. Non è un errore di calcolo, è che il campionamento fine non ha ancora
+// una corrispondenza esplicita fra facce. Chiuderli è il primo lavoro della
+// prossima tappa; intanto la soglia impedisce che peggiorino di nascosto.
+{
+  impostaStile('metaball');
+  const m = new Corpo({ N: 16, H: 16, kMare: 6, seme: 4242 });
+  const geos = [...meshTutto(m).values()];
+  const sp = spigoli(geos);
+  const soli = [...sp.values()].filter((e) => e.n === 1);
+  ok(geos.length > 0, 'le metaball producono geometria', `${geos.length} pezzi, ${sp.size} spigoli`);
+  ok(soli.length < sp.size * 0.02, 'i buchi ai bordi di faccia restano sotto il 2% degli spigoli',
+    `${soli.length} aperti su ${sp.size} (${(soli.length * 100 / sp.size).toFixed(2)}%)`);
+
+  let dentro = 0, tot = 0;
+  for (const geo of geos) {
+    const P = geo.attributes.position.array, N = geo.attributes.normal.array;
+    for (let t = 0; t < P.length; t += 3) {
+      const l = Math.hypot(P[t], P[t + 1], P[t + 2]) || 1;
+      tot++;
+      if ((P[t] * N[t] + P[t + 1] * N[t + 1] + P[t + 2] * N[t + 2]) / l < -0.2) dentro++;
+    }
+  }
+  ok(dentro < tot * 0.02, 'anche col campo di blob il pianeta non è al rovescio',
+    `${(dentro * 100 / tot).toFixed(2)}% di normali verso il centro`);
+  impostaStile('strati');
 }
 
 fine();

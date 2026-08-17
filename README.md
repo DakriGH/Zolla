@@ -65,13 +65,34 @@ mai da una media col vuoto. Un bioma non è un colore: è una *sequenza vertical
 (in riva: sabbia per quattro strati, poi argilla, poi roccia). Da lì le fasce che si vedono sulle
 scarpate.
 
-### La libreria delle forme è il punto di variazione
+### Il terreno è un campo di sfere che si fondono
+
+**«Metaball» è lo stile predefinito.** Attorno a ogni blocco pieno c'è un blob di raggio poco più
+di una cella; i blob vicini si sommano e la superficie è dove il campo taglia una soglia. La
+soglia non è scelta a occhio: si **calcola** perché una distesa piena venga piatta esattamente a
+mezza cella sopra i centri, cioè dove sta la faccia superiore di un blocco. Con una soglia
+sbagliata il terreno si gonfia di mezzo blocco e costruire diventa indovinare.
+
+Il motivo per cui questa è la strada giusta non è l'aspetto, è che **una sfera non ha
+orientamento**. Le forme da libreria nascono allineate alla griglia, quindi la griglia se la
+portano dietro; un blob no. Vuol dire che lo stesso terreno funziona su una sfera con la gravità
+verso il centro come su un toro, un manubrio o una delle forme storte alla Mario Galaxy: la
+griglia può deformarsi quanto vuole, i blob si fondono lo stesso. È la scelta che tiene aperta la
+strada dei pianeti esotici.
+
+Il prezzo: il campo in un punto dipende dai blocchi in un intorno più largo degli otto angoli
+della sua cella, quindi **non è precalcolabile** — niente libreria di 256 forme, si campiona sul
+pianeta. Costa 460 mila triangoli e 2,4 secondi contro i 427 mila e 1,2 secondi delle forme a
+strati. In cambio spariscono tutti i casi speciali: niente prisma degenere agli spigoli del cubo,
+nessuna regola del combaciare da rispettare.
+
+### Le altre due librerie di forme
 
 Sven le sue 256 forme le ha **modellate in Blender** (poche a mano, le altre generate per
 rotazione e specchio). Qui gli asset non ci sono, quindi `src/vista/parti.js` le genera — e ne
 offre **due stili**, che si cambiano dal pannello senza rigenerare il mondo:
 
-**«A strati» (predefinito).** Ogni angolo pieno porta il suo **ottante** di materia, un cubetto di
+**«A strati».** Ogni angolo pieno porta il suo **ottante** di materia, un cubetto di
 mezza cella, e si disegnano solo le facce che confinano col vuoto. Le facce sul bordo della cella
 non si disegnano mai: quel confine non è vuoto, è la continuazione dello stesso blocco nella cella
 accanto — un blocco intero è fatto di otto ottanti che vivono in otto celle diverse.

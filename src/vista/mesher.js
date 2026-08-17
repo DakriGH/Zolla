@@ -12,7 +12,8 @@
 // thread o su un client mentre lo stato vive altrove.
 
 import * as THREE from 'three';
-import { parte } from './parti.js';
+import { parte, stileAttivo } from './parti.js';
+import { meshChunkMetaball } from './metaball.js';
 import { RGB } from '../mondo/blocchi.js';
 import { LATO_CHUNK } from '../mondo/griglia.js';
 
@@ -41,6 +42,11 @@ const COS_RACCORDO = Math.cos(42 * Math.PI / 180);
  * del pianeta e per cui non vale la pena allocare una mesh vuota.
  */
 export function meshChunk(corpo, faccia, ci, cj, ck) {
+  // Le metaball non passano dalla libreria delle forme: il loro campo dipende
+  // da un intorno più largo degli otto angoli, quindi non è precalcolabile e
+  // va campionato qui sul pianeta.
+  if (stileAttivo() === 'metaball') return meshChunkMetaball(corpo, faccia, ci, cj, ck);
+
   const g = corpo.griglia;
   const L = LATO_CHUNK;
   const i0 = ci * L, j0 = cj * L, k0 = ck * L;
