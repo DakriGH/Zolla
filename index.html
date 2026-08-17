@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zolla — pianeti a zolle in cel shading</title>
+<meta name="description" content="Terreno a zolle di materiali diversi su pianeti sferici, grafica toon, acqua e scavo. Prima tappa di una sandbox spaziale.">
+<link rel="stylesheet" href="style.css?v=2">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='18' r='12' fill='%2350723C'/><path d='M4 18a12 12 0 0 1 24 0z' fill='%232f86c9' opacity='.35'/><rect x='11' y='3' width='10' height='5' rx='1' fill='%23F5B700'/></svg>">
+</head>
+<body>
+
+<canvas id="tela"></canvas>
+
+<div id="pannello">
+  <header>
+    <h1>Zolla</h1><span class="ver">tappa 1 — il terreno</span>
+    <button id="piega" title="Mostra o nascondi">×</button>
+  </header>
+
+  <div class="corpo">
+
+    <section>
+      <label class="etichetta" for="taglia">Mondo</label>
+      <select id="taglia">
+        <option value="luna">Luna — piccola</option>
+        <option value="pianeta" selected>Pianeta — di prova</option>
+        <option value="grande">Grande</option>
+      </select>
+      <p class="nota" id="nota"></p>
+
+      <div class="riga">
+        <label class="etichetta" for="seme">Seme</label>
+        <input type="number" id="seme" value="1337" min="1" max="99999">
+        <button id="dado" title="Seme a caso">🎲</button>
+        <button id="rigenera">Rigenera</button>
+      </div>
+    </section>
+
+    <section>
+      <label class="etichetta" for="materiale">In mano</label>
+      <div class="riga">
+        <span id="pastiglia"></span>
+        <select id="materiale"></select>
+      </div>
+      <p class="nota">
+        <b>Trascina</b> per girare · <b>rotella</b> per avvicinarti<br>
+        <b>Shift + clic</b> scava · <b>tasto destro</b> posa
+      </p>
+    </section>
+
+    <section>
+      <label class="etichetta" for="fasce">Fasce di luce · <span id="fasceV">3</span></label>
+      <input type="range" id="fasce" min="2" max="8" step="1" value="3">
+      <label class="etichetta" for="contorno">Contorno</label>
+      <input type="range" id="contorno" min="0" max="2" step="0.05" value="1">
+    </section>
+
+    <section>
+      <div class="etichetta">Numeri</div>
+      <p class="stat" id="stat"></p>
+    </section>
+
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="src/main.js?v=3"></script>
+
+</body>
+</html>

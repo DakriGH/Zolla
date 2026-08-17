@@ -1,0 +1,83 @@
+/* style.css — il pannello. Scuro e sobrio: qualunque cosa colorata qui
+   compete con il pianeta, che è l'unica cosa da guardare. */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: #05070d;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #dde5ee;
+}
+
+#tela { display: block; width: 100vw; height: 100vh; touch-action: none; }
+
+#pannello {
+  position: fixed; top: 14px; left: 14px; width: 288px; max-height: calc(100vh - 28px);
+  display: flex; flex-direction: column;
+  background: rgba(11, 17, 27, 0.82);
+  backdrop-filter: blur(9px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 13px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+#pannello header {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 11px 13px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+#pannello h1 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: .3px; }
+#pannello .ver { font-size: 11px; color: #7d8ea3; }
+#piega {
+  margin-left: auto; width: 24px; height: 24px; padding: 0;
+  border: 0; border-radius: 6px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.07); color: #b9c6d6; font-size: 15px; line-height: 1;
+}
+#piega:hover { background: rgba(255, 255, 255, 0.14); }
+
+#pannello .corpo { overflow-y: auto; padding: 4px 13px 13px; }
+#pannello.chiuso .corpo { display: none; }
+
+section { padding: 11px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+section:last-child { border-bottom: 0; }
+
+.etichetta {
+  display: block; font-size: 11px; text-transform: uppercase;
+  letter-spacing: .07em; color: #8496ab; margin: 0 0 5px;
+}
+
+.riga { display: flex; gap: 7px; align-items: center; margin-top: 7px; }
+.riga .etichetta { margin: 0; }
+
+select, input[type="number"] {
+  flex: 1; min-width: 0;
+  background: rgba(255, 255, 255, 0.06); color: #e6edf5;
+  border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 7px;
+  padding: 6px 8px; font: inherit; font-size: 13px;
+}
+select { width: 100%; }
+select:focus, input:focus { outline: 2px solid #4f8ede; outline-offset: -1px; }
+
+button {
+  background: rgba(255, 255, 255, 0.08); color: #e6edf5;
+  border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 7px;
+  padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer;
+}
+button:hover { background: rgba(255, 255, 255, 0.15); }
+
+input[type="range"] { width: 100%; accent-color: #62a8f0; margin: 2px 0 9px; }
+
+#pastiglia {
+  width: 22px; height: 22px; flex: 0 0 22px; border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.25); background: #50723C;
+}
+
+.nota { margin: 8px 0 0; font-size: 12px; color: #93a3b7; }
+.stat { margin: 0; font-size: 12px; color: #a7b6c9; line-height: 1.6; }
+.stat b { color: #e8eff7; font-weight: 600; }
+
+@media (max-width: 620px) {
+  #pannello { width: calc(100vw - 28px); max-height: 52vh; }
+}
